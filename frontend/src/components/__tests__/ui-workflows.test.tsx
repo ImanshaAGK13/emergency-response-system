@@ -4,8 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AegisProvider } from '../../context/AegisContext';
 import { LoginPage } from '../../modules/member1-users/LoginPage';
 import { RegisterPage } from '../../modules/member1-users/RegisterPage';
-import { IncidentsDashboardPage } from '../../modules/member2-incidents/IncidentsDashboardPage';
-import { DispatchConsolePage } from '../../modules/member5-dispatches/DispatchConsolePage';
+import { ModulePlaceholder } from '../ModulePlaceholder';
 import { RequireRole } from '../RouteGuards';
 
 describe('UI baseline workflows', () => {
@@ -66,23 +65,22 @@ describe('UI baseline workflows', () => {
     expect(screen.getByText('Login Screen')).toBeInTheDocument();
   });
 
-  it('renders baseline module placeholders with branch instructions', () => {
+  it('renders ModulePlaceholder with branch and endpoint guidance', () => {
     render(
       <AegisProvider>
         <MemoryRouter>
-          <IncidentsDashboardPage />
+          <ModulePlaceholder
+            title="Sample Module"
+            memberLabel="Member X"
+            entityName="SampleEntity"
+            branchName="feat/memberx-sample"
+            endpointHint="/api/sample/*"
+            frontendPath="frontend/src/modules/memberx-sample/"
+          />
         </MemoryRouter>
       </AegisProvider>
     );
-    expect(screen.getByText(/feat\/member2-incidents/)).toBeInTheDocument();
-
-    render(
-      <AegisProvider>
-        <MemoryRouter>
-          <DispatchConsolePage />
-        </MemoryRouter>
-      </AegisProvider>
-    );
-    expect(screen.getByText(/feat\/member5-dispatches/)).toBeInTheDocument();
+    expect(screen.getByText(/feat\/memberx-sample/)).toBeInTheDocument();
+    expect(screen.getByText(/\/api\/sample\/\*/)).toBeInTheDocument();
   });
 });
