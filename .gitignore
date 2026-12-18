@@ -15,6 +15,7 @@ yarn-error.log*
 dist/
 build/
 *.local
+*.tsbuildinfo
 
 # Logs
 logs

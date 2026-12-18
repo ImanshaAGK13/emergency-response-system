@@ -2,9 +2,641 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Semantic palette tokens (light base + system/meta dark overrides) */
+:root {
+  color-scheme: light dark;
+  accent-color: #DC2626;
+  --color-primary: 220 38 38;
+  --color-on-primary: 255 255 255;
+  --color-primary-container: 254 226 226;
+  --color-on-primary-container: 153 27 27;
+  --color-police: 51 65 85;
+  --color-on-police: 255 255 255;
+  --color-police-container: 226 232 240;
+  --color-on-police-container: 30 41 59;
+  --color-fire: 220 38 38;
+  --color-on-fire: 255 255 255;
+  --color-fire-container: 254 226 226;
+  --color-on-fire-container: 153 27 27;
+  --color-hospital: 4 120 87;
+  --color-on-hospital: 255 255 255;
+  --color-hospital-container: 209 250 229;
+  --color-on-hospital-container: 6 95 70;
+  --color-warning: 180 83 9;
+  --color-on-warning: 255 255 255;
+  --color-warning-container: 254 243 199;
+  --color-on-warning-container: 146 64 14;
+  --color-coastguard: 15 118 110;
+  --color-on-coastguard: 255 255 255;
+  --color-coastguard-container: 204 251 241;
+  --color-on-coastguard-container: 17 94 89;
+  --color-error: 220 38 38;
+  --color-on-error: 255 255 255;
+  --color-background: 244 246 250;
+  --color-on-background: 15 23 42;
+  --color-surface: 255 255 255;
+  --color-on-surface: 15 23 42;
+  --color-surface-container-lowest: 241 245 249;
+  --color-surface-container-low: 255 255 255;
+  --color-surface-container: 255 255 255;
+  --color-surface-container-high: 241 245 249;
+  --color-surface-container-highest: 226 232 240;
+  --color-on-surface-variant: 71 85 105;
+  --color-outline: 226 232 240;
+  --color-outline-variant: 203 213 225;
+
+  --scrollbar-track: #F1F5F9;
+  --scrollbar-thumb: #94A3B8;
+  --table-head-bg: rgba(248, 250, 252, 0.94);
+  --dialog-backdrop-bg: rgba(15, 23, 42, 0.48);
+  --cmd-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%);
+  --cmd-card-border: rgba(15, 23, 42, 0.08);
+  --cmd-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 2px rgba(15, 23, 42, 0.05), 0 12px 28px -16px rgba(15, 23, 42, 0.14);
+  --cmd-card-hover-border: rgba(15, 23, 42, 0.18);
+  --cmd-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 24px -12px rgba(15, 23, 42, 0.18);
+  --tactical-canvas-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(220, 38, 38, 0.04), transparent 70%);
+  --in-oklab: ;
+  --in-oklch: ;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) {
+    --color-primary: 220 38 38;
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 69 10 10;
+    --color-on-primary-container: 254 202 202;
+    --color-police: 228 228 231;
+    --color-on-police: 9 9 11;
+    --color-police-container: 39 39 42;
+    --color-on-police-container: 244 244 245;
+    --color-fire: 239 68 68;
+    --color-on-fire: 9 9 11;
+    --color-fire-container: 69 10 10;
+    --color-on-fire-container: 254 202 202;
+    --color-hospital: 16 185 129;
+    --color-on-hospital: 4 47 46;
+    --color-hospital-container: 6 78 59;
+    --color-on-hospital-container: 167 243 208;
+    --color-warning: 245 158 11;
+    --color-on-warning: 9 9 11;
+    --color-warning-container: 69 26 3;
+    --color-on-warning-container: 253 230 138;
+    --color-coastguard: 20 184 166;
+    --color-on-coastguard: 4 47 46;
+    --color-coastguard-container: 4 47 46;
+    --color-on-coastguard-container: 153 246 228;
+    --color-error: 239 68 68;
+    --color-on-error: 9 9 11;
+    --color-background: 9 9 11;
+    --color-on-background: 255 255 255;
+    --color-surface: 17 17 21;
+    --color-on-surface: 255 255 255;
+    --color-surface-container-lowest: 9 9 11;
+    --color-surface-container-low: 17 17 21;
+    --color-surface-container: 24 24 31;
+    --color-surface-container-high: 34 34 43;
+    --color-surface-container-highest: 39 39 42;
+    --color-on-surface-variant: 161 161 170;
+    --color-outline: 39 39 42;
+    --color-outline-variant: 63 63 70;
+
+    --scrollbar-track: #111115;
+    --scrollbar-thumb: #3F3F46;
+    --table-head-bg: rgba(17, 17, 21, 0.94);
+    --dialog-backdrop-bg: rgba(9, 9, 11, 0.78);
+    --cmd-card-bg: linear-gradient(180deg, rgba(24, 25, 34, 0.96) 0%, rgba(17, 18, 24, 0.98) 100%);
+    --cmd-card-border: rgba(255, 255, 255, 0.075);
+    --cmd-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -18px rgba(0, 0, 0, 0.78);
+    --cmd-card-hover-border: rgba(255, 255, 255, 0.15);
+    --cmd-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 28px -12px rgba(0, 0, 0, 0.85);
+    --tactical-canvas-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(255, 255, 255, 0.03), transparent 70%);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+  --color-primary: 220 38 38;
+  --color-on-primary: 255 255 255;
+  --color-primary-container: 69 10 10;
+  --color-on-primary-container: 254 202 202;
+  --color-police: 228 228 231;
+  --color-on-police: 9 9 11;
+  --color-police-container: 39 39 42;
+  --color-on-police-container: 244 244 245;
+  --color-fire: 239 68 68;
+  --color-on-fire: 9 9 11;
+  --color-fire-container: 69 10 10;
+  --color-on-fire-container: 254 202 202;
+  --color-hospital: 16 185 129;
+  --color-on-hospital: 4 47 46;
+  --color-hospital-container: 6 78 59;
+  --color-on-hospital-container: 167 243 208;
+  --color-warning: 245 158 11;
+  --color-on-warning: 9 9 11;
+  --color-warning-container: 69 26 3;
+  --color-on-warning-container: 253 230 138;
+  --color-coastguard: 20 184 166;
+  --color-on-coastguard: 4 47 46;
+  --color-coastguard-container: 4 47 46;
+  --color-on-coastguard-container: 153 246 228;
+  --color-error: 239 68 68;
+  --color-on-error: 9 9 11;
+  --color-background: 9 9 11;
+  --color-on-background: 255 255 255;
+  --color-surface: 17 17 21;
+  --color-on-surface: 255 255 255;
+  --color-surface-container-lowest: 9 9 11;
+  --color-surface-container-low: 17 17 21;
+  --color-surface-container: 24 24 31;
+  --color-surface-container-high: 34 34 43;
+  --color-surface-container-highest: 39 39 42;
+  --color-on-surface-variant: 161 161 170;
+  --color-outline: 39 39 42;
+  --color-outline-variant: 63 63 70;
+
+  --scrollbar-track: #111115;
+  --scrollbar-thumb: #3F3F46;
+  --table-head-bg: rgba(17, 17, 21, 0.94);
+  --dialog-backdrop-bg: rgba(9, 9, 11, 0.78);
+  --cmd-card-bg: linear-gradient(180deg, rgba(24, 25, 34, 0.96) 0%, rgba(17, 18, 24, 0.98) 100%);
+  --cmd-card-border: rgba(255, 255, 255, 0.075);
+  --cmd-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 36px -18px rgba(0, 0, 0, 0.78);
+  --cmd-card-hover-border: rgba(255, 255, 255, 0.15);
+  --cmd-card-hover-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 10px 28px -12px rgba(0, 0, 0, 0.85);
+  --tactical-canvas-bg: radial-gradient(ellipse 80% 50% at 50% 0%, rgba(255, 255, 255, 0.03), transparent 70%);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --scrollbar-track: light-dark(#F1F5F9, #111115);
+    --scrollbar-thumb: light-dark(#94A3B8, #3F3F46);
+  }
+}
+
+html,
 body {
+  background-color: rgb(var(--color-background));
+  color: rgb(var(--color-on-background));
+  transition: background-color 200ms ease, color 150ms ease;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  :root,
+  .scroller {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* Visually hidden utility per modern-web-guidance */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link:focus-visible {
+  position: fixed;
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: #DC2626;
+  color: #FFFFFF;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Accessible high-contrast focus indicator */
+:where(a:any-link, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #EF4444;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> scroll containment & modal behavior */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--dialog-backdrop-bg);
+  backdrop-filter: blur(6px);
+}
+
+.cmd-dialog-surface > header,
+.cmd-drawer-dialog > header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: rgb(var(--color-surface-container-low) / 0.94);
+  backdrop-filter: blur(10px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:not(.nav-drawer-dialog):not(.cmd-drawer-dialog) {
+    animation: cmd-modal-enter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @media (width < 640px) {
+    dialog[open].cmd-dialog-surface {
+      animation: cmd-sheet-enter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+    }
+  }
+
+  dialog[open].cmd-drawer-dialog {
+    animation: cmd-drawer-slide 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @keyframes cmd-modal-enter {
+    from {
+      opacity: 0;
+      transform: scale(0.97) translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  @keyframes cmd-sheet-enter {
+    from {
+      opacity: 0;
+      translate: 0 28px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes cmd-drawer-slide {
+    from {
+      opacity: 0;
+      translate: 28px 0;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+
+/* Form validation after interaction only */
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+  border-color: #EF4444 !important;
+}
+
+/* Responsive data table with @container stacked card fallback */
+.table-wrapper {
+  overflow-x: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  scrollbar-gutter: stable;
+}
+
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrapper thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--table-head-bg);
+  backdrop-filter: blur(8px);
+}
+
+@container (width < 640px) {
+  .responsive-table table,
+  .responsive-table thead,
+  .responsive-table tbody,
+  .responsive-table tr,
+  .responsive-table th,
+  .responsive-table td {
+    display: block;
+  }
+
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table tbody tr {
+    margin: 12px;
+    padding: 12px;
+    border: 1px solid rgb(var(--color-outline));
+    border-radius: 16px;
+    background-color: rgb(var(--color-surface));
+  }
+
+  .responsive-table tbody td {
+    padding: 7px 0 !important;
+    text-align: end !important;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    border: 0 !important;
+  }
+
+  .responsive-table tbody td[data-label="Actions"] {
+    margin-top: 6px;
+    padding-top: 10px !important;
+    border-top: 1px solid rgb(var(--color-outline)) !important;
+  }
+
+  .responsive-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: rgb(var(--color-on-surface-variant));
+    flex-shrink: 0;
+  }
+}
+
+/* Navigation drawer swipe-able scroll-snap modal */
+.nav-drawer-dialog {
+  --drawer-width: min(18.5rem, 82dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background-color: #0f172a;
-  color: #f8fafc;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.nav-drawer-dialog::backdrop {
+  background: #000000;
+  opacity: calc(var(--drawer-backdrop) * 0.78);
+}
+
+.nav-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nav-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.nav-drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.nav-drawer-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100svh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .nav-drawer-dialog {
+    timeline-scope: --drawer-fade;
+    animation: fade-drawer-backdrop linear both;
+    animation-timeline: --drawer-fade;
+  }
+
+  .nav-drawer-scroller {
+    scroll-timeline: --drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-drawer-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
+}
+
+/* Clean adaptive commercial surfaces & subtle specular depth */
+.tactical-canvas {
+  background-color: rgb(var(--color-background));
+  background-image: var(--tactical-canvas-bg);
+}
+
+.cmd-card {
+  background: var(--cmd-card-bg);
+  border-color: var(--cmd-card-border);
+  box-shadow: var(--cmd-card-shadow);
+}
+
+.cmd-card-interactive {
+  transition: border-color 180ms ease-out, background-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cmd-card-interactive:hover {
+    border-color: var(--cmd-card-hover-border);
+    transform: translateY(-1px);
+    box-shadow: var(--cmd-card-hover-shadow);
+  }
+
+  .cmd-toast-enter {
+    animation: cmd-slide-in 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cmd-page-enter {
+    animation: cmd-page-reveal 240ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cmd-stagger > * {
+    --stagger-step: 45ms;
+    animation: cmd-card-stagger 280ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  @keyframes cmd-slide-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes cmd-page-reveal {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  .cmd-toast-bar {
+    transform-origin: left center;
+    animation: cmd-toast-drain 4.5s linear forwards;
+  }
+
+  .cmd-chart-bar {
+    transform-origin: left center;
+    animation: cmd-bar-grow 520ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cmd-chart-ring {
+    animation: cmd-ring-fade 450ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cmd-sparkline-path {
+    stroke-dasharray: 240;
+    stroke-dashoffset: 0;
+    animation: cmd-line-draw 700ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .cmd-new-highlight {
+    animation: cmd-row-flash 2.2s ease-out 1;
+  }
+
+  @keyframes cmd-toast-drain {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
+  }
+
+  @keyframes cmd-bar-grow {
+    from { transform: scaleX(0.08); opacity: 0.5; }
+    to { transform: scaleX(1); opacity: 1; }
+  }
+
+  @keyframes cmd-ring-fade {
+    from { opacity: 0; transform: scale(0.9); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes cmd-line-draw {
+    from { stroke-dashoffset: 240; }
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes cmd-row-flash {
+    0% { background-color: rgb(var(--color-warning-container) / 0.55); }
+    100% { background-color: transparent; }
+  }
+
+  @keyframes cmd-card-stagger {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+      scale: 0.99;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    .cmd-stagger > * {
+      animation-delay: calc((sibling-index() - 1) * var(--stagger-step));
+    }
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    .cmd-stagger > *:nth-child(1) { animation-delay: 0ms; }
+    .cmd-stagger > *:nth-child(2) { animation-delay: 45ms; }
+    .cmd-stagger > *:nth-child(3) { animation-delay: 90ms; }
+    .cmd-stagger > *:nth-child(4) { animation-delay: 135ms; }
+    .cmd-stagger > *:nth-child(5) { animation-delay: 180ms; }
+    .cmd-stagger > *:nth-child(6) { animation-delay: 225ms; }
+  }
+}
+
+@media (forced-colors: active) {
+  .cmd-card,
+  .tactical-canvas {
+    background-image: none;
+    box-shadow: none;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+  }
+
+  aside,
+  header.sticky,
+  .no-print {
+    display: none !important;
+  }
+
+  .cmd-card {
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+  }
 }

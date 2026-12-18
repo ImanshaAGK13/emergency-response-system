@@ -2,12 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="https://img.icons8.com/color/48/siren.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Emergency Response & Dispatch System</title>
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var s = localStorage.getItem('color-scheme');
+        if (s === 'light' || s === 'dark') {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.content = s;
+        }
+      } catch (e) {}
+    </script>
+    <title>Aegis Command — Emergency Services Dispatch Console</title>
   </head>
-  <body class="bg-slate-900 text-slate-100 min-h-screen">
+  <body class="bg-background text-on-background font-body antialiased">
     <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
