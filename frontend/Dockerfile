@@ -1,5 +1,5 @@
 # Development / Container stage
-FROM node:20-alpine AS dev
+FROM node:24-alpine AS dev
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
