@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppIcon } from '../../components/AppIcon';
 import { AppShell } from '../../components/AppShell';
@@ -18,9 +18,12 @@ export function UserProfilePage() {
   } = useAegis();
   const navigate = useNavigate();
 
-  const [name, setName] = useState(currentUser.name);
-  const [sector, setSector] = useState(currentUser.sector);
-  const [terminal, setTerminal] = useState(currentUser.terminal);
+  const [profileDraft, setProfileDraft] = useState<{
+    userId: string;
+    name?: string;
+    sector?: string;
+    terminal?: string;
+  } | null>(null);
   const [profileStatus, setProfileStatus] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -36,11 +39,18 @@ export function UserProfilePage() {
     text: string;
   } | null>(null);
 
-  useEffect(() => {
-    setName(currentUser.name);
-    setSector(currentUser.sector);
-    setTerminal(currentUser.terminal);
-  }, [currentUser.id, currentUser.name, currentUser.sector, currentUser.terminal]);
+  const activeDraft = profileDraft?.userId === currentUser.id ? profileDraft : null;
+  const name = activeDraft?.name ?? currentUser.name;
+  const sector = activeDraft?.sector ?? currentUser.sector;
+  const terminal = activeDraft?.terminal ?? currentUser.terminal;
+
+  function updateDraftField(field: 'name' | 'sector' | 'terminal', value: string) {
+    setProfileDraft((prev) => ({
+      ...(prev?.userId === currentUser.id ? prev : { userId: currentUser.id }),
+      [field]: value,
+    }));
+    setProfileStatus(null);
+  }
 
   const service = currentUser.serviceType ?? getUserServiceType(currentUser.role);
   const permissions = getRolePermissionSummary(currentUser.role);
@@ -67,6 +77,7 @@ export function UserProfilePage() {
       setProfileStatus({ type: 'error', text: res.error ?? 'Could not update profile.' });
       return;
     }
+    setProfileDraft(null);
     setProfileStatus({
       type: 'success',
       text: 'Profile updated successfully.',
@@ -283,10 +294,7 @@ export function UserProfilePage() {
                     minLength={2}
                     autoComplete="name"
                     value={name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      setProfileStatus(null);
-                    }}
+                    onChange={(e) => updateDraftField('name', e.target.value)}
                     className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-md focus:border-fire focus:ring-1 focus:ring-fire"
                   />
                 </label>
@@ -314,10 +322,7 @@ export function UserProfilePage() {
                     type="text"
                     required
                     value={sector}
-                    onChange={(e) => {
-                      setSector(e.target.value);
-                      setProfileStatus(null);
-                    }}
+                    onChange={(e) => updateDraftField('sector', e.target.value)}
                     className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-md focus:border-fire focus:ring-1 focus:ring-fire"
                   />
                 </label>
@@ -330,10 +335,7 @@ export function UserProfilePage() {
                     type="text"
                     required
                     value={terminal}
-                    onChange={(e) => {
-                      setTerminal(e.target.value);
-                      setProfileStatus(null);
-                    }}
+                    onChange={(e) => updateDraftField('terminal', e.target.value)}
                     className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-label tabular-nums text-mono-sm focus:border-fire focus:ring-1 focus:ring-fire"
                   />
                 </label>

@@ -2061,7 +2061,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [addToast, currentUser, reportSyncFailure, state.session?.accessToken]
+    [addToast, currentUser, reportSyncFailure, state.session]
   );
 
   const changePassword = useCallback(
@@ -2131,7 +2131,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       currentUser.name,
       currentUser.passwordDigest,
       currentUser.role,
-      state.session?.accessToken,
+      state.session,
     ]
   );
 
@@ -2201,7 +2201,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       detail: 'Access token renewed for 8 hours.',
       tone: 'hospital',
     });
-  }, [addToast, currentUser, reportSyncFailure, state.session?.accessToken]);
+  }, [addToast, currentUser, reportSyncFailure, state.session]);
 
   const registerUser: AegisContextValue['registerUser'] = useCallback(
     async ({ name, username, email, role, password, sector, terminal, autoSignIn = true }) => {
@@ -2333,7 +2333,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, user: newUser };
     },
-    [currentUser.name, currentUser.role, state.session?.accessToken, state.users]
+    [currentUser.name, currentUser.role, state.session, state.users]
   );
 
   const signInWithCredentials = useCallback(
@@ -2442,7 +2442,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
           ]
         : prev.audit,
     }));
-  }, [currentUser.name, currentUser.role, state.session?.accessToken]);
+  }, [currentUser.name, currentUser.role, state.session]);
 
   const updateSettings = useCallback((next: ConsoleSettings) => {
     setState((prev) => ({ ...prev, settings: next }));
