@@ -4,6 +4,7 @@ import { AppIcon } from '../../components/AppIcon';
 import { AuthPortalLayout } from '../../components/AuthPortalLayout';
 import { ModalDialog } from '../../components/ModalDialog';
 import { useAegis } from '../../context/AegisContext';
+import { isRemoteApiConfigured } from '../../services/apiClient';
 import type { UserRole } from '../../types/aegis';
 import { DEMO_OPERATOR_PASSCODE } from '../../utils/auth';
 
@@ -58,8 +59,8 @@ export function LoginPage() {
   const redirectTarget =
     (location.state as { from?: string } | null)?.from || '/incidents';
 
-  const [email, setEmail] = useState('e.vance@aegis-sim.edu');
-  const [password, setPassword] = useState(DEMO_OPERATOR_PASSCODE);
+  const [email, setEmail] = useState(isRemoteApiConfigured ? '' : 'e.vance@aegis-sim.edu');
+  const [password, setPassword] = useState(isRemoteApiConfigured ? '' : DEMO_OPERATOR_PASSCODE);
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>('Dispatcher');
   const [error, setError] = useState('');
@@ -78,17 +79,24 @@ export function LoginPage() {
 
   function handleRoleFill(role: UserRole, roleEmail: string) {
     setSelectedRole(role);
-    setEmail(roleEmail);
-    setPassword(DEMO_OPERATOR_PASSCODE);
+    if (!isRemoteApiConfigured) {
+      setEmail(roleEmail);
+      setPassword(DEMO_OPERATOR_PASSCODE);
+    }
     setError('');
   }
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError('Please enter both your operator email address and password.');
+      return;
+    }
     setSubmitting(true);
     setError('');
-    const result = await signInWithCredentials(email, password);
+    const result = await signInWithCredentials(trimmedEmail, password);
     setSubmitting(false);
     if (!result.ok) {
       setError(result.error ?? 'Authentication failed.');
@@ -99,49 +107,53 @@ export function LoginPage() {
 
   const formBox = (
     <>
-    <div key="auth-login-box" className="cmd-page-enter flex flex-col gap-3.5">
+      <div key="auth-login-box" className="cmd-page-enter flex flex-col gap-3.5">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="font-headline text-headline-md text-on-surface">
               Command Authentication
             </h2>
             <p className="font-body text-body-sm text-on-surface-variant">
-              Select a simulation role or enter credentials.
+              {isRemoteApiConfigured
+                ? 'Sign in with your verified Aegis Command credentials.'
+                : 'Select a simulation role or enter credentials.'}
             </p>
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container border border-fire/40 font-label text-label-sm shrink-0">
-            {selectedRole}
+            {isRemoteApiConfigured ? 'JWT Auth' : selectedRole}
           </span>
         </div>
 
-        <div className="flex flex-col gap-2">
-          <div className="cmd-stagger grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-            {DEMO_ROLES.map((item) => (
-              <button
-                key={item.role}
-                type="button"
-                aria-pressed={selectedRole === item.role}
-                onClick={() => handleRoleFill(item.role, item.email)}
-                className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-sm font-label text-[12px] cursor-pointer transition-all duration-state-change ${
-                  selectedRole === item.role
-                    ? 'bg-primary-container text-on-primary-container border border-fire/60 shadow-sm'
-                    : 'bg-surface-container-low text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-fire/40'
-                }`}
-              >
-                <AppIcon name={item.icon} className="text-[14px] shrink-0" />
-                <span className="truncate">{item.role}</span>
-              </button>
-            ))}
+        {!isRemoteApiConfigured && (
+          <div className="flex flex-col gap-2">
+            <div className="cmd-stagger grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {DEMO_ROLES.map((item) => (
+                <button
+                  key={item.role}
+                  type="button"
+                  aria-pressed={selectedRole === item.role}
+                  onClick={() => handleRoleFill(item.role, item.email)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-sm font-label text-[12px] cursor-pointer transition-all duration-state-change ${
+                    selectedRole === item.role
+                      ? 'bg-primary-container text-on-primary-container border border-fire/60 shadow-sm'
+                      : 'bg-surface-container-low text-on-surface-variant border border-outline-variant hover:text-on-surface hover:border-fire/40'
+                  }`}
+                >
+                  <AppIcon name={item.icon} className="text-[14px] shrink-0" />
+                  <span className="truncate">{item.role}</span>
+                </button>
+              ))}
+            </div>
+            <div className="px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline flex items-start gap-2">
+              <AppIcon name="info" className="text-[15px] text-coastguard mt-0.5 shrink-0" />
+              <p className="font-body text-[12px] text-on-surface-variant leading-snug">
+                <strong className="text-on-surface">{selectedRole}:</strong> {selectedRoleInfo.scope}
+              </p>
+            </div>
           </div>
-          <div className="px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline flex items-start gap-2">
-            <AppIcon name="info" className="text-[15px] text-coastguard mt-0.5 shrink-0" />
-            <p className="font-body text-[12px] text-on-surface-variant leading-snug">
-              <strong className="text-on-surface">{selectedRole}:</strong> {selectedRoleInfo.scope}
-            </p>
-          </div>
-        </div>
+        )}
 
-        <form onSubmit={handleSignIn} className="flex flex-col gap-3">
+        <form onSubmit={handleSignIn} method="post" className="flex flex-col gap-3">
           <label htmlFor="login-email" className="flex flex-col gap-1">
             <span className="font-label text-label-md text-on-surface">Email Address</span>
             <input
@@ -153,7 +165,9 @@ export function LoginPage() {
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
+              enterKeyHint="next"
               aria-invalid={error ? 'true' : 'false'}
+              aria-describedby={error ? 'login-error' : undefined}
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -184,36 +198,44 @@ export function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               required
               autoComplete="current-password"
+              enterKeyHint="done"
               aria-invalid={error ? 'true' : 'false'}
+              aria-describedby={error ? 'login-error' : undefined}
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 setError('');
               }}
+              placeholder="Enter operator password"
               className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-md focus:border-fire focus:ring-1 focus:ring-fire"
             />
             <div className="flex items-center justify-between pt-0.5">
               <span className="font-label tabular-nums text-[11px] text-on-surface-variant">
-                Demo credential auto-filled
+                {isRemoteApiConfigured
+                  ? 'Authenticated via Express + MongoDB JWT'
+                  : 'Demo credential auto-filled (offline mode)'}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setResetEmail(email);
-                  setResetPass('');
-                  setResetConfirm('');
-                  setResetError('');
-                  setResetOpen(true);
-                }}
-                className="font-label text-label-sm text-on-primary-container hover:underline cursor-pointer"
-              >
-                Forgot / Reset Passcode?
-              </button>
+              {!isRemoteApiConfigured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(email);
+                    setResetPass('');
+                    setResetConfirm('');
+                    setResetError('');
+                    setResetOpen(true);
+                  }}
+                  className="font-label text-label-sm text-on-primary-container hover:underline cursor-pointer"
+                >
+                  Forgot / Reset Passcode?
+                </button>
+              )}
             </div>
           </div>
 
           {error && (
             <p
+              id="login-error"
               role="alert"
               className="p-2.5 rounded-sm bg-fire-container border border-fire/40 font-body text-body-sm text-on-fire-container"
             >
@@ -239,7 +261,9 @@ export function LoginPage() {
             <span>Open 24/7 Public SOS &amp; Dispatch Portal</span>
           </Link>
           <span className="font-label tabular-nums text-[11px] text-hospital">
-            Session Auth Enforced · Frontend Ready for API Integration
+            {isRemoteApiConfigured
+              ? 'Live JWT Authentication · MongoDB Backed'
+              : 'Session Auth Enforced · Offline Simulation Mode'}
           </span>
         </footer>
       </div>
@@ -256,7 +280,7 @@ export function LoginPage() {
               Reset Operator Passcode
             </h2>
             <p id="reset-passcode-desc" className="font-body text-body-sm text-on-surface-variant mt-0.5">
-              Verify your registered operator email and assign a new command passcode (minimum 6 characters).
+              Verify your registered operator email and assign a new command passcode (minimum 8 characters).
             </p>
           </div>
           <button
@@ -310,7 +334,7 @@ export function LoginPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
               value={resetPass}
               onChange={(e) => {
@@ -325,7 +349,7 @@ export function LoginPage() {
             <input
               type="password"
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
               value={resetConfirm}
               onChange={(e) => {

@@ -222,7 +222,7 @@ interface AegisContextValue extends PersistedState {
   ) => ActionResult;
   deleteUser: (userId: string) => ActionResult;
   saveSector: (payload: Omit<SectorZone, 'id'> & { id?: string }) => ActionResult;
-  updateProfile: (payload: { name: string; sector: string }) => ActionResult;
+  updateProfile: (payload: { name: string; sector: string; terminal?: string }) => ActionResult;
   changePassword: (currentPassword: string, newPassword: string) => Promise<ActionResult>;
   resetOperatorPassword: (email: string, newPassword: string) => Promise<ActionResult>;
   refreshSession: () => void;
@@ -232,6 +232,8 @@ interface AegisContextValue extends PersistedState {
     email: string;
     role: UserRole;
     password?: string;
+    sector?: string;
+    terminal?: string;
     autoSignIn?: boolean;
   }) => Promise<ActionResult & { user?: OperatorUser }>;
   signInWithCredentials: (email: string, password: string) => Promise<ActionResult>;
@@ -305,59 +307,81 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         logsService.listLogs(token),
         logsService.listAdvisories(token),
         logsService.listAudit(token),
-        ...(token ? [usersService.listUsers(token)] : []),
+        ...(token ? [usersService.listUsers(token), usersService.getProfile(token)] : []),
       ];
       const results = await Promise.allSettled(requests);
       if (!active) return;
-      const [inc, uni, stn, dsp, cas, log, adv, aud, usr] = results;
+      const [inc, uni, stn, dsp, cas, log, adv, aud, usr, me] = results;
+
+      // If /api/auth/me explicitly rejects with 401 or 403, the token is expired/revoked or account deactivated
+      if (
+        me &&
+        me.status === 'rejected' &&
+        me.reason instanceof ApiClientError &&
+        (me.reason.status === 401 || me.reason.status === 403)
+      ) {
+        setState((prev) => ({ ...prev, session: null }));
+        setIsHydratingRemote(false);
+        return;
+      }
+
       const unexpectedFailures = results.filter(
         (r) =>
           r.status === 'rejected' &&
           !isStubNotImplemented(r.reason) &&
-          !(r.reason instanceof ApiClientError && r.reason.status === 401)
+          !(r.reason instanceof ApiClientError && (r.reason.status === 401 || r.reason.status === 403))
       ).length;
       if (unexpectedFailures > 0) {
         setSyncError(`Failed to sync ${unexpectedFailures} remote dataset(s); using local cache.`);
       }
-      setState((prev) => ({
-        ...prev,
-        incidents:
-          inc.status === 'fulfilled' && Array.isArray(inc.value)
-            ? (inc.value as Incident[])
-            : prev.incidents,
-        units:
-          uni.status === 'fulfilled' && Array.isArray(uni.value)
-            ? (uni.value as ResponseUnit[])
-            : prev.units,
-        stations:
-          stn.status === 'fulfilled' && Array.isArray(stn.value)
-            ? (stn.value as Station[])
-            : prev.stations,
-        dispatches:
-          dsp.status === 'fulfilled' && Array.isArray(dsp.value)
-            ? (dsp.value as DispatchRecord[])
-            : prev.dispatches,
-        casualties:
-          cas.status === 'fulfilled' && Array.isArray(cas.value)
-            ? (cas.value as Casualty[])
-            : prev.casualties,
-        logs:
-          log.status === 'fulfilled' && Array.isArray(log.value)
-            ? (log.value as IncidentLog[])
-            : prev.logs,
-        advisories:
-          adv.status === 'fulfilled' && Array.isArray(adv.value)
-            ? (adv.value as Advisory[])
-            : prev.advisories,
-        audit:
-          aud.status === 'fulfilled' && Array.isArray(aud.value)
-            ? (aud.value as AuditEntry[])
-            : prev.audit,
-        users:
+      setState((prev) => {
+        let nextUsers =
           usr && usr.status === 'fulfilled' && Array.isArray(usr.value)
             ? (usr.value as OperatorUser[])
-            : prev.users,
-      }));
+            : prev.users;
+        if (me && me.status === 'fulfilled' && me.value && typeof me.value === 'object') {
+          const profile = me.value as OperatorUser;
+          if (profile.id) {
+            nextUsers = upsertById(nextUsers, profile);
+          }
+        }
+        return {
+          ...prev,
+          incidents:
+            inc.status === 'fulfilled' && Array.isArray(inc.value)
+              ? (inc.value as Incident[])
+              : prev.incidents,
+          units:
+            uni.status === 'fulfilled' && Array.isArray(uni.value)
+              ? (uni.value as ResponseUnit[])
+              : prev.units,
+          stations:
+            stn.status === 'fulfilled' && Array.isArray(stn.value)
+              ? (stn.value as Station[])
+              : prev.stations,
+          dispatches:
+            dsp.status === 'fulfilled' && Array.isArray(dsp.value)
+              ? (dsp.value as DispatchRecord[])
+              : prev.dispatches,
+          casualties:
+            cas.status === 'fulfilled' && Array.isArray(cas.value)
+              ? (cas.value as Casualty[])
+              : prev.casualties,
+          logs:
+            log.status === 'fulfilled' && Array.isArray(log.value)
+              ? (log.value as IncidentLog[])
+              : prev.logs,
+          advisories:
+            adv.status === 'fulfilled' && Array.isArray(adv.value)
+              ? (adv.value as Advisory[])
+              : prev.advisories,
+          audit:
+            aud.status === 'fulfilled' && Array.isArray(aud.value)
+              ? (aud.value as AuditEntry[])
+              : prev.audit,
+          users: nextUsers,
+        };
+      });
       setIsHydratingRemote(false);
     }
 
@@ -1709,16 +1733,34 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         addToast({ title: 'Permission Denied', detail: error, tone: 'fire' });
         return { ok: false, error };
       }
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) {
+        return { ok: false, error: 'Operator not found.' };
+      }
+      if (target.role === 'Admin' && target.active && role !== 'Admin') {
+        const otherActiveAdmins = state.users.filter(
+          (u) => u.role === 'Admin' && u.active && u.id !== userId
+        ).length;
+        if (otherActiveAdmins === 0) {
+          const error = 'Cannot demote the last active Admin account.';
+          addToast({ title: 'Action Blocked', detail: error, tone: 'warning' });
+          return { ok: false, error };
+        }
+      }
+
+      const nextServiceType = getUserServiceType(role);
       const now = new Date();
       setState((prev) => ({
         ...prev,
-        users: prev.users.map((u) => (u.id === userId ? { ...u, role } : u)),
+        users: prev.users.map((u) =>
+          u.id === userId ? { ...u, role, serviceType: nextServiceType } : u
+        ),
         audit: [
           {
             id: createSafeId('AUD'),
             timestamp: formatUtcTimestamp(now),
             createdAtIso: now.toISOString(),
-            action: `Changed role for ${userId} to ${role}`,
+            action: `Changed role for ${target.email} to ${role}`,
             service: 'POLICE',
             actor: currentUser.name,
             role: currentUser.role,
@@ -1731,12 +1773,25 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       if (isRemoteApiConfigured && state.session?.accessToken) {
         void usersService
           .updateRole(userId, role, state.session.accessToken)
-          .catch(() => {});
+          .then((updated) => {
+            if (updated?.id) {
+              setState((prev) => ({ ...prev, users: upsertById(prev.users, updated) }));
+            }
+          })
+          .catch((err) => {
+            setState((prev) => ({ ...prev, users: upsertById(prev.users, target) }));
+            reportSyncFailure(`role update for ${target.email}`, err);
+          });
       }
 
+      addToast({
+        title: 'Role Updated',
+        detail: `${target.name} assigned role ${role}.`,
+        tone: 'hospital',
+      });
       return { ok: true };
     },
-    [addToast, currentUser.name, currentUser.role, state.session]
+    [addToast, currentUser.name, currentUser.role, reportSyncFailure, state.session, state.users]
   );
 
   const toggleUserActive = useCallback(
@@ -1752,24 +1807,45 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error };
       }
       const target = state.users.find((u) => u.id === userId);
-      const nextActive = target ? !target.active : true;
+      if (!target) {
+        return { ok: false, error: 'Operator not found.' };
+      }
+      const nextActive = !target.active;
+      if (!nextActive && target.role === 'Admin' && target.active) {
+        const otherActiveAdmins = state.users.filter(
+          (u) => u.role === 'Admin' && u.active && u.id !== userId
+        ).length;
+        if (otherActiveAdmins === 0) {
+          const error = 'Cannot deactivate the last active Admin account.';
+          addToast({ title: 'Action Blocked', detail: error, tone: 'warning' });
+          return { ok: false, error };
+        }
+      }
 
       setState((prev) => ({
         ...prev,
         users: prev.users.map((u) =>
-          u.id === userId ? { ...u, active: !u.active } : u
+          u.id === userId ? { ...u, active: nextActive } : u
         ),
       }));
 
       if (isRemoteApiConfigured && state.session?.accessToken) {
         void usersService
           .toggleActive(userId, nextActive, state.session.accessToken)
-          .catch(() => {});
+          .then((updated) => {
+            if (updated?.id) {
+              setState((prev) => ({ ...prev, users: upsertById(prev.users, updated) }));
+            }
+          })
+          .catch((err) => {
+            setState((prev) => ({ ...prev, users: upsertById(prev.users, target) }));
+            reportSyncFailure(`status toggle for ${target.email}`, err);
+          });
       }
 
       return { ok: true };
     },
-    [addToast, currentUser.id, currentUser.role, state.session, state.users]
+    [addToast, currentUser.id, currentUser.role, reportSyncFailure, state.session, state.users]
   );
 
   const updateOperatorDetails: AegisContextValue['updateOperatorDetails'] = useCallback(
@@ -1778,6 +1854,10 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         const error = 'Only Administrators can edit operator records.';
         addToast({ title: 'Permission Denied', detail: error, tone: 'fire' });
         return { ok: false, error };
+      }
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) {
+        return { ok: false, error: 'Operator not found.' };
       }
       const name = payload.name.trim();
       const sector = payload.sector.trim();
@@ -1796,7 +1876,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
             id: createSafeId('AUD'),
             timestamp: formatUtcTimestamp(now),
             createdAtIso: now.toISOString(),
-            action: `Updated operator ${userId} (${sector} · ${terminal})`,
+            action: `Updated operator ${target.email} (${sector} · ${terminal})`,
             service: 'POLICE',
             actor: currentUser.name,
             role: currentUser.role,
@@ -1808,7 +1888,15 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       if (isRemoteApiConfigured && state.session?.accessToken) {
         void usersService
           .updateUser(userId, { name, sector, terminal }, state.session.accessToken)
-          .catch(() => {});
+          .then((updated) => {
+            if (updated?.id) {
+              setState((prev) => ({ ...prev, users: upsertById(prev.users, updated) }));
+            }
+          })
+          .catch((err) => {
+            setState((prev) => ({ ...prev, users: upsertById(prev.users, target) }));
+            reportSyncFailure(`operator update for ${target.email}`, err);
+          });
       }
       addToast({
         title: 'Operator Updated',
@@ -1817,33 +1905,44 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [addToast, currentUser.name, currentUser.role, state.session]
+    [addToast, currentUser.name, currentUser.role, reportSyncFailure, state.session, state.users]
   );
 
   const deleteUser = useCallback(
     (userId: string): ActionResult => {
       if (!canManageUsers(currentUser.role)) {
-        const error = 'Only Administrators can remove operator accounts.';
+        const error = 'Only Administrators can remove or deactivate operator accounts.';
         addToast({ title: 'Permission Denied', detail: error, tone: 'fire' });
         return { ok: false, error };
       }
       if (userId === currentUser.id) {
-        const error = 'You cannot delete your own active operator account.';
+        const error = 'You cannot deactivate your own active operator account.';
         addToast({ title: 'Action Blocked', detail: error, tone: 'warning' });
         return { ok: false, error };
       }
       const target = state.users.find((u) => u.id === userId);
       if (!target) return { ok: false, error: 'Operator not found.' };
+      if (target.role === 'Admin' && target.active) {
+        const otherActiveAdmins = state.users.filter(
+          (u) => u.role === 'Admin' && u.active && u.id !== userId
+        ).length;
+        if (otherActiveAdmins === 0) {
+          const error = 'Cannot deactivate the last active Admin account.';
+          addToast({ title: 'Action Blocked', detail: error, tone: 'warning' });
+          return { ok: false, error };
+        }
+      }
       const now = new Date();
+      // Controlled soft deactivation preserves referential integrity with incidents and logs
       setState((prev) => ({
         ...prev,
-        users: prev.users.filter((u) => u.id !== userId),
+        users: prev.users.map((u) => (u.id === userId ? { ...u, active: false } : u)),
         audit: [
           {
             id: createSafeId('AUD'),
             timestamp: formatUtcTimestamp(now),
             createdAtIso: now.toISOString(),
-            action: `Removed operator account ${target.email}`,
+            action: `Deactivated operator account ${target.email}`,
             service: 'POLICE',
             actor: currentUser.name,
             role: currentUser.role,
@@ -1853,16 +1952,34 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         ],
       }));
       if (isRemoteApiConfigured && state.session?.accessToken) {
-        void usersService.deleteUser(userId, state.session.accessToken).catch(() => {});
+        void usersService
+          .deleteUser(userId, state.session.accessToken)
+          .then((updated) => {
+            if (updated && typeof updated === 'object' && 'id' in updated) {
+              setState((prev) => ({ ...prev, users: upsertById(prev.users, updated) }));
+            }
+          })
+          .catch((err) => {
+            setState((prev) => ({ ...prev, users: upsertById(prev.users, target) }));
+            reportSyncFailure(`deactivation for ${target.email}`, err);
+          });
       }
       addToast({
-        title: 'Operator Removed',
-        detail: `${target.name} removed from directory.`,
+        title: 'Operator Deactivated',
+        detail: `${target.name} has been deactivated and blocked from protected APIs.`,
         tone: 'warning',
       });
       return { ok: true };
     },
-    [addToast, currentUser.id, currentUser.name, currentUser.role, state.session, state.users]
+    [
+      addToast,
+      currentUser.id,
+      currentUser.name,
+      currentUser.role,
+      reportSyncFailure,
+      state.session,
+      state.users,
+    ]
   );
 
   const saveSector: AegisContextValue['saveSector'] = useCallback(
@@ -1905,18 +2022,38 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateProfile = useCallback(
-    (payload: { name: string; sector: string }): ActionResult => {
+    (payload: { name: string; sector: string; terminal?: string }): ActionResult => {
       const name = payload.name.trim();
       const sector = payload.sector.trim();
+      const terminal = payload.terminal?.trim();
       if (!name || !sector) {
         return { ok: false, error: 'Name and sector are required.' };
       }
+      const prevUser = currentUser;
       setState((prev) => ({
         ...prev,
         users: prev.users.map((u) =>
-          u.id === currentUser.id ? { ...u, name, sector } : u
+          u.id === currentUser.id
+            ? { ...u, name, sector, ...(terminal ? { terminal } : {}) }
+            : u
         ),
       }));
+      if (isRemoteApiConfigured && state.session?.accessToken) {
+        void usersService
+          .updateProfile(
+            { name, sector, ...(terminal ? { terminal } : {}) },
+            state.session.accessToken
+          )
+          .then((updated) => {
+            if (updated?.id) {
+              setState((prev) => ({ ...prev, users: upsertById(prev.users, updated) }));
+            }
+          })
+          .catch((err) => {
+            setState((prev) => ({ ...prev, users: upsertById(prev.users, prevUser) }));
+            reportSyncFailure('profile update', err);
+          });
+      }
       addToast({
         title: 'Profile Updated',
         detail: `${name} · ${sector}`,
@@ -1924,13 +2061,37 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [addToast, currentUser.id]
+    [addToast, currentUser, reportSyncFailure, state.session?.accessToken]
   );
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string): Promise<ActionResult> => {
       if (newPassword.length < 8) {
         return { ok: false, error: 'New password must be at least 8 characters.' };
+      }
+      if (isRemoteApiConfigured && state.session?.accessToken) {
+        try {
+          const res = await usersService.changePassword(
+            { currentPassword, newPassword },
+            state.session.accessToken
+          );
+          setState((prev) => ({
+            ...prev,
+            users: res.user?.id ? upsertById(prev.users, res.user) : prev.users,
+            session: res.session ?? prev.session,
+          }));
+          addToast({
+            title: 'Password Updated',
+            detail: 'Your operator password has been rotated and old tokens revoked.',
+            tone: 'hospital',
+          });
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not update password.',
+          };
+        }
       }
       const ok = await verifyCredential(currentPassword, currentUser.passwordDigest);
       if (!ok) {
@@ -1964,7 +2125,14 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: true };
     },
-    [addToast, currentUser.id, currentUser.name, currentUser.passwordDigest, currentUser.role]
+    [
+      addToast,
+      currentUser.id,
+      currentUser.name,
+      currentUser.passwordDigest,
+      currentUser.role,
+      state.session?.accessToken,
+    ]
   );
 
   const resetOperatorPassword = useCallback(
@@ -1995,6 +2163,26 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
   );
 
   const refreshSession = useCallback(() => {
+    if (isRemoteApiConfigured && state.session?.accessToken) {
+      void usersService
+        .refreshSession(state.session.accessToken)
+        .then((res) => {
+          setState((prev) => ({
+            ...prev,
+            users: res.user?.id ? upsertById(prev.users, res.user) : prev.users,
+            session: res.session ?? prev.session,
+          }));
+          addToast({
+            title: 'Session Extended',
+            detail: 'Access token renewed via backend API for 8 hours.',
+            tone: 'hospital',
+          });
+        })
+        .catch((err) => {
+          reportSyncFailure('session renewal', err);
+        });
+      return;
+    }
     setState((prev) => {
       if (!prev.session) return prev;
       const now = new Date();
@@ -2013,13 +2201,19 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
       detail: 'Access token renewed for 8 hours.',
       tone: 'hospital',
     });
-  }, [addToast, currentUser]);
+  }, [addToast, currentUser, reportSyncFailure, state.session?.accessToken]);
 
   const registerUser: AegisContextValue['registerUser'] = useCallback(
-    async ({ name, username, email, role, password, autoSignIn = true }) => {
+    async ({ name, username, email, role, password, sector, terminal, autoSignIn = true }) => {
       const normalizedEmail = email.trim().toLowerCase();
       if (!autoSignIn && !canManageUsers(currentUser.role)) {
         return { ok: false, error: 'Only Administrators can provision new operators.' };
+      }
+      if (autoSignIn && role === 'Admin') {
+        return {
+          ok: false,
+          error: 'Administrator role cannot be self-assigned during public registration.',
+        };
       }
       const cleanUsername =
         username?.trim().toLowerCase() || normalizedEmail.split('@')[0] || 'operator';
@@ -2029,11 +2223,40 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
           return { ok: false, error: 'Password must be at least 8 characters.' };
         }
         try {
+          if (!autoSignIn && state.session?.accessToken) {
+            const created = await usersService.createUser(
+              {
+                name: name.trim(),
+                username: cleanUsername,
+                email: email.trim(),
+                password,
+                role,
+                sector: sector?.trim(),
+                terminal: terminal?.trim(),
+              },
+              state.session.accessToken
+            );
+            const remoteUser: OperatorUser = {
+              ...created,
+              id: created.id,
+              username: created.username ?? cleanUsername,
+              serviceType: created.serviceType ?? getUserServiceType(created.role),
+            };
+            setState((prev) => ({
+              ...prev,
+              users: upsertById(prev.users, remoteUser),
+            }));
+            return { ok: true, user: remoteUser };
+          }
+
           const remote = await usersService.register({
             name: name.trim(),
+            username: cleanUsername,
             email: email.trim(),
             password,
             role,
+            sector: sector?.trim(),
+            terminal: terminal?.trim(),
           });
           const remoteUser: OperatorUser = {
             ...remote.user,
@@ -2074,8 +2297,8 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
         role,
         serviceType: getUserServiceType(role),
         active: true,
-        sector: 'Central Command Sector · Multi-Agency Operations',
-        terminal: `CMD-DESK-${Math.floor(10 + Math.random() * 80)} (Local Session)`,
+        sector: sector?.trim() || 'Central Command Sector · Multi-Agency Operations',
+        terminal: terminal?.trim() || `CMD-DESK-${Math.floor(10 + Math.random() * 80)} (Local Session)`,
         passwordDigest,
       };
       const sessionId = createSafeId('SES');
@@ -2110,7 +2333,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, user: newUser };
     },
-    [currentUser.name, currentUser.role, state.users]
+    [currentUser.name, currentUser.role, state.session?.accessToken, state.users]
   );
 
   const signInWithCredentials = useCallback(
@@ -2195,6 +2418,10 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(() => {
+    const token = state.session?.accessToken;
+    if (isRemoteApiConfigured && token) {
+      void usersService.logout(token).catch(() => {});
+    }
     const now = new Date();
     setState((prev) => ({
       ...prev,
@@ -2215,7 +2442,7 @@ export function AegisProvider({ children }: { children: React.ReactNode }) {
           ]
         : prev.audit,
     }));
-  }, [currentUser.name, currentUser.role]);
+  }, [currentUser.name, currentUser.role, state.session?.accessToken]);
 
   const updateSettings = useCallback((next: ConsoleSettings) => {
     setState((prev) => ({ ...prev, settings: next }));

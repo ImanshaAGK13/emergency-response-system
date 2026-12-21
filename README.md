@@ -52,7 +52,7 @@ Each team member owns **1 CRUD entity** end-to-end (Backend Model + Controller +
 
 | Member | Entity | Backend Files | API Endpoints | Frontend Module |
 | :--- | :--- | :--- | :--- | :--- |
-| **Member 1** | **Users & Auth** | `models/User.js`, `controllers/authController.js`, `routes/authRoutes.js`, `routes/userRoutes.js` | `/api/auth/*`, `/api/users/*` | `frontend/src/modules/member1-users/` |
+| **Member 1** | **Users & Auth** | `models/User.js`, `controllers/authController.js`, `controllers/userController.js`, `middleware/authMiddleware.js`, `routes/authRoutes.js`, `routes/userRoutes.js` | `/api/auth/*`, `/api/users/*` | `frontend/src/modules/member1-users/` ([Member 1 Docs](docs/member1-users.md)) |
 | **Member 2** | **Incidents** | `models/Incident.js`, `controllers/incidentController.js`, `routes/incidentRoutes.js` | `/api/incidents/*` | `frontend/src/modules/member2-incidents/` |
 | **Member 3** | **ResponseUnits** | `models/ResponseUnit.js`, `routes/unitRoutes.js` | `/api/units/*` | `frontend/src/modules/member3-units/` |
 | **Member 4** | **Stations** | `models/Station.js`, `routes/stationRoutes.js` | `/api/stations/*` | `frontend/src/modules/member4-stations/` |
