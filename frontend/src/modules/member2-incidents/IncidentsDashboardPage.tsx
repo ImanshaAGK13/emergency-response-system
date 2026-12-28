@@ -64,11 +64,21 @@ export function IncidentsDashboardPage() {
   const [formLat, setFormLat] = useState('');
   const [formLng, setFormLng] = useState('');
   const [formSummary, setFormSummary] = useState('');
+  const [formErrors, setFormErrors] = useState<{
+    title?: string;
+    location?: string;
+    callerPhone?: string;
+    latitude?: string;
+    longitude?: string;
+  }>({});
   const [page, setPage] = useState(1);
 
   const [drawerIncident, setDrawerIncident] = useState<Incident | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<Incident | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<Incident | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Incident | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [actionSubmitting, setActionSubmitting] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const canArchive = canArchiveIncidents(currentUser.role);
@@ -164,25 +174,80 @@ export function IncidentsDashboardPage() {
       setFormLng('');
       setFormSummary('');
     }
+    setFormErrors({});
     setFormOpen(true);
   }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    const parsedLat = formLat.trim() ? Number(formLat) : undefined;
-    const parsedLng = formLng.trim() ? Number(formLng) : undefined;
+    const errors: typeof formErrors = {};
+    const trimmedTitle = formTitle.trim();
+    const trimmedLocation = formLocation.trim();
+    const trimmedPhone = formCallerPhone.trim();
+    const trimmedLat = formLat.trim();
+    const trimmedLng = formLng.trim();
+
+    if (!trimmedTitle) {
+      errors.title = 'Description is required.';
+    } else if (trimmedTitle.length < 3) {
+      errors.title = 'Description must be at least 3 characters.';
+    }
+
+    if (!trimmedLocation) {
+      errors.location = 'Location or coordinates are required.';
+    } else if (trimmedLocation.length < 3) {
+      errors.location = 'Location must be at least 3 characters.';
+    }
+
+    if (trimmedPhone && !/^[+\d\s\-().]{7,20}$/.test(trimmedPhone)) {
+      errors.callerPhone = 'Enter a valid callback phone number (7–20 characters).';
+    }
+
+    let parsedLat: number | undefined;
+    let parsedLng: number | undefined;
+
+    if (trimmedLat && !trimmedLng) {
+      errors.longitude = 'Longitude is required when latitude is provided.';
+    } else if (!trimmedLat && trimmedLng) {
+      errors.latitude = 'Latitude is required when longitude is provided.';
+    }
+
+    if (trimmedLat) {
+      const n = Number(trimmedLat);
+      if (!Number.isFinite(n) || n < -90 || n > 90) {
+        errors.latitude = 'Latitude must be a number between -90 and 90.';
+      } else {
+        parsedLat = n;
+      }
+    }
+
+    if (trimmedLng) {
+      const n = Number(trimmedLng);
+      if (!Number.isFinite(n) || n < -180 || n > 180) {
+        errors.longitude = 'Longitude must be a number between -180 and 180.';
+      } else {
+        parsedLng = n;
+      }
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+
+    setFormErrors({});
     const saved = saveIncident({
       id: editingId,
-      title: formTitle.trim(),
-      location: formLocation.trim(),
+      title: trimmedTitle,
+      location: trimmedLocation,
       sectorId: formSector,
       service: formService,
       severity: formSeverity,
       status: formStatus,
       callerName: formCallerName.trim() || undefined,
-      callerPhone: formCallerPhone.trim() || undefined,
-      latitude: parsedLat !== undefined && Number.isFinite(parsedLat) ? parsedLat : undefined,
-      longitude: parsedLng !== undefined && Number.isFinite(parsedLng) ? parsedLng : undefined,
+      callerPhone: trimmedPhone || undefined,
+      latitude: parsedLat,
+      longitude: parsedLng,
       summary: formSummary.trim(),
     });
     setHighlightedId(saved.id);
@@ -620,7 +685,7 @@ export function IncidentsDashboardPage() {
                           canArchive && (
                             <button
                               type="button"
-                              onClick={() => restoreIncident(inc.id)}
+                              onClick={() => setRestoreTarget(inc)}
                               aria-label={`Restore ${inc.id}`}
                               className="w-8 h-8 inline-flex items-center justify-center rounded-full bg-surface-container-low text-hospital border border-outline-variant hover:bg-hospital-container hover:text-on-hospital-container cursor-pointer"
                             >
@@ -640,7 +705,10 @@ export function IncidentsDashboardPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setDeleteTarget(inc)}
+                                onClick={() => {
+                                  setDeleteError(null);
+                                  setDeleteTarget(inc);
+                                }}
                                 aria-label={`Delete ${inc.id}`}
                                 className="w-8 h-8 inline-flex items-center justify-center rounded-full bg-surface-container-low text-fire border border-outline-variant hover:bg-fire-container hover:text-on-fire-container cursor-pointer"
                               >
@@ -846,7 +914,7 @@ export function IncidentsDashboardPage() {
             <AppIcon name="close" className="text-[18px]" />
           </button>
         </header>
-        <form onSubmit={handleSave} className="p-gutter-lg flex flex-col gap-gutter-md">
+        <form onSubmit={handleSave} noValidate className="p-gutter-lg flex flex-col gap-gutter-md">
           <label htmlFor="new-inc-name" className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-on-surface">Description</span>
             <input
@@ -855,11 +923,20 @@ export function IncidentsDashboardPage() {
               required
               autoFocus
               type="text"
+              aria-invalid={Boolean(formErrors.title)}
               value={formTitle}
-              onChange={(e) => setFormTitle(e.target.value)}
+              onChange={(e) => {
+                setFormTitle(e.target.value);
+                if (formErrors.title) setFormErrors((prev) => ({ ...prev, title: undefined }));
+              }}
               placeholder="e.g., High-Rise Elevator Entrapment"
               className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface placeholder-on-surface-variant font-body text-body-md focus:border-fire focus:ring-1 focus:ring-fire"
             />
+            {formErrors.title && (
+              <span role="alert" className="font-body text-body-sm text-fire">
+                {formErrors.title}
+              </span>
+            )}
           </label>
           <label htmlFor="new-inc-loc" className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-on-surface">
@@ -870,11 +947,20 @@ export function IncidentsDashboardPage() {
               name="location"
               required
               type="text"
+              aria-invalid={Boolean(formErrors.location)}
               value={formLocation}
-              onChange={(e) => setFormLocation(e.target.value)}
+              onChange={(e) => {
+                setFormLocation(e.target.value);
+                if (formErrors.location) setFormErrors((prev) => ({ ...prev, location: undefined }));
+              }}
               placeholder="e.g., 880 Commerce Tower"
               className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface placeholder-on-surface-variant font-body text-body-md focus:border-fire focus:ring-1 focus:ring-fire"
             />
+            {formErrors.location && (
+              <span role="alert" className="font-body text-body-sm text-fire">
+                {formErrors.location}
+              </span>
+            )}
           </label>
           {potentialDuplicate && (
             <div
@@ -914,13 +1000,45 @@ export function IncidentsDashboardPage() {
                 type="tel"
                 inputMode="tel"
                 autoComplete="tel"
+                aria-invalid={Boolean(formErrors.callerPhone)}
                 value={formCallerPhone}
-                onChange={(e) => setFormCallerPhone(e.target.value)}
+                onChange={(e) => {
+                  setFormCallerPhone(e.target.value);
+                  if (formErrors.callerPhone) {
+                    setFormErrors((prev) => ({ ...prev, callerPhone: undefined }));
+                  }
+                }}
                 placeholder="e.g., +1 555-0194"
                 className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface placeholder-on-surface-variant font-label tabular-nums text-mono-sm focus:border-fire focus:ring-1 focus:ring-fire"
               />
+              {formErrors.callerPhone && (
+                <span role="alert" className="font-body text-body-sm text-fire">
+                  {formErrors.callerPhone}
+                </span>
+              )}
             </label>
           </div>
+          <label htmlFor="new-inc-sector" className="flex flex-col gap-1.5">
+            <span className="font-label text-label-md text-on-surface">Operational Sector</span>
+            <select
+              id="new-inc-sector"
+              value={formSector}
+              onChange={(e) => setFormSector(e.target.value)}
+              className="w-full px-2.5 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface font-body text-body-sm focus:border-fire focus:ring-1 focus:ring-fire"
+            >
+              {sectors.map((s) => {
+                const val = `SECTOR ${s.code}`;
+                return (
+                  <option key={s.id} value={val}>
+                    {val} — {s.name}
+                  </option>
+                );
+              })}
+              {!sectors.some((s) => `SECTOR ${s.code}` === formSector) && (
+                <option value={formSector}>{formSector}</option>
+              )}
+            </select>
+          </label>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
             <label htmlFor="new-inc-service" className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface">Service Type</span>
@@ -973,11 +1091,22 @@ export function IncidentsDashboardPage() {
                 id="new-inc-lat"
                 type="number"
                 step="any"
+                aria-invalid={Boolean(formErrors.latitude)}
                 value={formLat}
-                onChange={(e) => setFormLat(e.target.value)}
+                onChange={(e) => {
+                  setFormLat(e.target.value);
+                  if (formErrors.latitude) {
+                    setFormErrors((prev) => ({ ...prev, latitude: undefined }));
+                  }
+                }}
                 placeholder="e.g., 6.9271"
                 className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface placeholder-on-surface-variant font-label tabular-nums text-mono-sm focus:border-fire focus:ring-1 focus:ring-fire"
               />
+              {formErrors.latitude && (
+                <span role="alert" className="font-body text-body-sm text-fire">
+                  {formErrors.latitude}
+                </span>
+              )}
             </label>
             <label htmlFor="new-inc-lng" className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface">Longitude (Optional)</span>
@@ -985,11 +1114,22 @@ export function IncidentsDashboardPage() {
                 id="new-inc-lng"
                 type="number"
                 step="any"
+                aria-invalid={Boolean(formErrors.longitude)}
                 value={formLng}
-                onChange={(e) => setFormLng(e.target.value)}
+                onChange={(e) => {
+                  setFormLng(e.target.value);
+                  if (formErrors.longitude) {
+                    setFormErrors((prev) => ({ ...prev, longitude: undefined }));
+                  }
+                }}
                 placeholder="e.g., 79.8612"
                 className="w-full px-3 py-2 rounded-sm bg-surface-container-lowest border border-outline-variant text-on-surface placeholder-on-surface-variant font-label tabular-nums text-mono-sm focus:border-fire focus:ring-1 focus:ring-fire"
               />
+              {formErrors.longitude && (
+                <span role="alert" className="font-body text-body-sm text-fire">
+                  {formErrors.longitude}
+                </span>
+              )}
             </label>
           </div>
           <label htmlFor="new-inc-summary" className="flex flex-col gap-1.5">
@@ -1186,6 +1326,8 @@ export function IncidentsDashboardPage() {
                         status: 'Resolved',
                         callerName: drawerIncident.callerName,
                         callerPhone: drawerIncident.callerPhone,
+                        latitude: drawerIncident.latitude,
+                        longitude: drawerIncident.longitude,
                         summary: drawerIncident.summary,
                       });
                       setDrawerIncident(null);
@@ -1201,6 +1343,36 @@ export function IncidentsDashboardPage() {
                 >
                   Full Detail
                 </Link>
+                {canArchive &&
+                  (drawerIncident.archived ? (
+                    <button
+                      type="button"
+                      onClick={() => setRestoreTarget(drawerIncident)}
+                      className="px-4 py-2.5 rounded-full bg-hospital-container text-on-hospital-container border border-hospital/40 hover:bg-hospital hover:text-on-hospital font-label text-label-md cursor-pointer transition-colors"
+                    >
+                      Restore
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setArchiveTarget(drawerIncident)}
+                        className="px-4 py-2.5 rounded-full bg-surface-container-high text-warning border border-outline-variant hover:border-warning font-label text-label-md cursor-pointer transition-colors"
+                      >
+                        Archive
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget(drawerIncident);
+                        }}
+                        className="px-4 py-2.5 rounded-full bg-surface-container-high text-fire border border-outline-variant hover:border-fire font-label text-label-md cursor-pointer transition-colors"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ))}
               </div>
             </div>
           </>
@@ -1210,7 +1382,9 @@ export function IncidentsDashboardPage() {
       {/* Archive Confirmation AlertDialog */}
       <ModalDialog
         open={Boolean(archiveTarget)}
-        onClose={() => setArchiveTarget(null)}
+        onClose={() => {
+          if (!actionSubmitting) setArchiveTarget(null);
+        }}
         titleId="del-inc-title"
         describedBy="del-inc-body"
         variant="alert"
@@ -1223,27 +1397,92 @@ export function IncidentsDashboardPage() {
         </header>
         <div className="p-gutter-lg">
           <p id="del-inc-body" className="font-body text-body-md text-on-surface-variant">
-            Move {archiveTarget?.id} to archive? Linked dispatches, casualties, and audit logs will be preserved and can be restored anytime.
+            Move <strong className="text-on-surface">{archiveTarget?.id}</strong> ({archiveTarget?.title}) to archive? Linked dispatches, casualties, and audit logs will be preserved and can be restored anytime.
           </p>
         </div>
         <footer className="flex items-center justify-end gap-gutter-sm p-gutter-lg border-t border-outline bg-surface-container-low">
           <button
             type="button"
             autoFocus
+            disabled={actionSubmitting}
             onClick={() => setArchiveTarget(null)}
-            className="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant cursor-pointer"
+            className="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
+            disabled={actionSubmitting}
             onClick={() => {
-              if (archiveTarget) archiveIncident(archiveTarget.id);
-              setArchiveTarget(null);
+              if (!archiveTarget) return;
+              setActionSubmitting(true);
+              try {
+                const res = archiveIncident(archiveTarget.id);
+                if (res.ok && drawerIncident?.id === archiveTarget.id) {
+                  setDrawerIncident(null);
+                }
+                setArchiveTarget(null);
+              } finally {
+                setActionSubmitting(false);
+              }
             }}
-            className="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary hover:bg-fire hover:text-on-fire cursor-pointer"
+            className="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary hover:bg-fire hover:text-on-fire disabled:opacity-50 cursor-pointer"
           >
-            Confirm Archive
+            {actionSubmitting ? 'Archiving...' : 'Confirm Archive'}
+          </button>
+        </footer>
+      </ModalDialog>
+
+      {/* Restore Confirmation AlertDialog */}
+      <ModalDialog
+        open={Boolean(restoreTarget)}
+        onClose={() => {
+          if (!actionSubmitting) setRestoreTarget(null);
+        }}
+        titleId="restore-inc-title"
+        describedBy="restore-inc-body"
+        variant="alert"
+      >
+        <header className="p-gutter-lg border-b border-outline flex items-center gap-gutter-sm">
+          <AppIcon name="restore_from_trash" className="text-hospital text-[22px]" />
+          <h2 id="restore-inc-title" className="font-title text-title-lg text-on-surface">
+            Restore Incident Record
+          </h2>
+        </header>
+        <div className="p-gutter-lg">
+          <p id="restore-inc-body" className="font-body text-body-md text-on-surface-variant">
+            Restore <strong className="text-on-surface">{restoreTarget?.id}</strong> ({restoreTarget?.title}) back to the active operational queue?
+          </p>
+        </div>
+        <footer className="flex items-center justify-end gap-gutter-sm p-gutter-lg border-t border-outline bg-surface-container-low">
+          <button
+            type="button"
+            autoFocus
+            disabled={actionSubmitting}
+            onClick={() => setRestoreTarget(null)}
+            className="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant disabled:opacity-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={actionSubmitting}
+            onClick={() => {
+              if (!restoreTarget) return;
+              setActionSubmitting(true);
+              try {
+                const res = restoreIncident(restoreTarget.id);
+                if (res.ok && drawerIncident?.id === restoreTarget.id) {
+                  setDrawerIncident(null);
+                }
+                setRestoreTarget(null);
+              } finally {
+                setActionSubmitting(false);
+              }
+            }}
+            className="px-gutter-md py-gutter-sm rounded-sm bg-hospital text-on-hospital hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            {actionSubmitting ? 'Restoring...' : 'Confirm Restore'}
           </button>
         </footer>
       </ModalDialog>
@@ -1251,40 +1490,70 @@ export function IncidentsDashboardPage() {
       {/* Permanent Delete AlertDialog */}
       <ModalDialog
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          if (!actionSubmitting) {
+            setDeleteError(null);
+            setDeleteTarget(null);
+          }
+        }}
         titleId="perm-del-inc-title"
         describedBy="perm-del-inc-body"
         variant="alert"
       >
-        <header className="p-gutter-lg border-b border-outline flex items-center gap-gutter-sm">
+        <header className="p-gutter-lg border-b border-outline flex items-center gap-gutter-sm bg-fire-container/30">
           <AppIcon name="warning" className="text-fire text-[22px]" />
-          <h2 id="perm-del-inc-title" className="font-title text-title-lg text-on-surface">
+          <h2 id="perm-del-inc-title" className="font-title text-title-lg text-fire">
             Delete Incident Record?
           </h2>
         </header>
-        <div className="p-gutter-lg">
+        <div className="p-gutter-lg flex flex-col gap-2">
           <p id="perm-del-inc-body" className="font-body text-body-md text-on-surface-variant">
-            Permanently remove {deleteTarget?.id} from the command queue? Incidents with active dispatches cannot be deleted until resolved or cancelled.
+            Permanently delete <strong className="text-on-surface">{deleteTarget?.id}</strong> ({deleteTarget?.title})?{' '}
+            <strong className="text-fire">This action cannot be undone.</strong> Incidents with active dispatches cannot be deleted until resolved or cancelled.
           </p>
+          {deleteError && (
+            <span role="alert" className="font-body text-body-sm text-fire">
+              {deleteError}
+            </span>
+          )}
         </div>
         <footer className="flex items-center justify-end gap-gutter-sm p-gutter-lg border-t border-outline bg-surface-container-low">
           <button
             type="button"
             autoFocus
-            onClick={() => setDeleteTarget(null)}
-            className="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant cursor-pointer"
+            disabled={actionSubmitting}
+            onClick={() => {
+              setDeleteError(null);
+              setDeleteTarget(null);
+            }}
+            className="px-gutter-md py-gutter-sm rounded-sm bg-surface-container-high text-on-surface border border-outline-variant disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="button"
+            disabled={actionSubmitting}
             onClick={() => {
-              if (deleteTarget) deleteIncident(deleteTarget.id);
-              setDeleteTarget(null);
+              if (!deleteTarget) return;
+              setActionSubmitting(true);
+              try {
+                const res = deleteIncident(deleteTarget.id);
+                if (res.ok) {
+                  if (drawerIncident?.id === deleteTarget.id) {
+                    setDrawerIncident(null);
+                  }
+                  setDeleteError(null);
+                  setDeleteTarget(null);
+                } else {
+                  setDeleteError(res.error ?? 'Unable to delete incident.');
+                }
+              } finally {
+                setActionSubmitting(false);
+              }
             }}
-            className="px-gutter-md py-gutter-sm rounded-sm bg-primary text-on-primary hover:bg-fire hover:text-on-fire cursor-pointer"
+            className="px-gutter-md py-gutter-sm rounded-sm bg-fire text-on-fire hover:opacity-90 disabled:opacity-50 cursor-pointer"
           >
-            Confirm Delete
+            {actionSubmitting ? 'Deleting...' : 'Confirm Delete'}
           </button>
         </footer>
       </ModalDialog>
