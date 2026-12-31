@@ -1,28 +1,14 @@
 import express from 'express';
-import {
-  createUser,
-  deleteUser,
-  getUserById,
-  listUsers,
-  updateUser,
-  updateUserRole,
-  updateUserStatus,
-} from '../controllers/userController.js';
-import {
-  requireAuth,
-  requireRole,
-  requireSelfOrAdmin,
-} from '../middleware/authMiddleware.js';
+import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
+import { notImplemented } from '../utils/stubResponse.js';
 
 const router = express.Router();
 
-// Member 1 — Users CRUD & Role-Based Access Control
-router.get('/', requireAuth, listUsers);
-router.post('/', requireAuth, requireRole('Admin'), createUser);
-router.get('/:id', requireAuth, requireSelfOrAdmin('id'), getUserById);
-router.patch('/:id/role', requireAuth, requireRole('Admin'), updateUserRole);
-router.patch('/:id/status', requireAuth, requireRole('Admin'), updateUserStatus);
-router.patch('/:id', requireAuth, requireSelfOrAdmin('id'), updateUser);
-router.delete('/:id', requireAuth, requireRole('Admin'), deleteUser);
+// TODO (Member 1 - Users): Implement user directory, role updates, active toggle, and delete
+router.get('/', requireAuth, notImplemented('Member 1', 'GET /api/users'));
+router.patch('/:id/role', requireAuth, requireRole('Admin'), notImplemented('Member 1', 'PATCH /api/users/:id/role'));
+router.patch('/:id/status', requireAuth, requireRole('Admin'), notImplemented('Member 1', 'PATCH /api/users/:id/status'));
+router.patch('/:id', requireAuth, requireRole('Admin'), notImplemented('Member 1', 'PATCH /api/users/:id'));
+router.delete('/:id', requireAuth, requireRole('Admin'), notImplemented('Member 1', 'DELETE /api/users/:id'));
 
 export default router;
