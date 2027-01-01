@@ -2,49 +2,103 @@ import mongoose from 'mongoose';
 
 const incidentSchema = new mongoose.Schema(
   {
-    title: { type: String, required: true },
-    type: {
+    id: {
       type: String,
-      enum: ['accident', 'fire', 'crime', 'medical_emergency', 'hazard'],
-      required: true,
+      trim: true,
+      unique: true,
+      sparse: true,
+    },
+    title: {
+      type: String,
+      required: [true, 'Description is required'],
+      trim: true,
+      minlength: [3, 'Description must be at least 3 characters'],
+    },
+    location: {
+      type: String,
+      required: [true, 'Location is required'],
+      trim: true,
+      minlength: [3, 'Location must be at least 3 characters'],
+    },
+    sectorId: {
+      type: String,
+      required: [true, 'Sector ID is required'],
+      trim: true,
+      default: 'SECTOR METRO-01',
+    },
+    service: {
+      type: String,
+      required: [true, 'Service type is required'],
+      enum: ['POLICE', 'FIRE', 'HOSPITAL', 'COAST_GUARD'],
     },
     severity: {
       type: String,
-      enum: ['low', 'medium', 'high', 'critical'],
-      default: 'medium',
+      required: [true, 'Severity is required'],
+      enum: ['Critical', 'High', 'Medium', 'Low'],
+      default: 'Medium',
     },
     status: {
       type: String,
-      enum: ['pending', 'dispatched', 'on_scene', 'resolved'],
-      default: 'pending',
+      required: [true, 'Status is required'],
+      enum: ['Open', 'On Hold', 'Dispatched', 'On Scene', 'Resolved'],
+      default: 'Open',
     },
-    location: {
-      address: { type: String, required: true },
-      latitude: { type: Number },
-      longitude: { type: Number },
+    reportedAt: {
+      type: String,
+      trim: true,
     },
-    callerDetails: {
-      name: { type: String },
-      phone: { type: String },
+    createdAtIso: {
+      type: String,
+      trim: true,
     },
-    assignedAgencies: [
-      {
-        type: String,
-        enum: ['police', 'medical', 'fire'],
-      },
-    ],
-    assignedUnits: [
-      {
-        unitId: { type: String },
-        unitName: { type: String },
-        agency: { type: String },
-        status: { type: String, default: 'assigned' },
-      },
-    ],
-    notes: { type: String },
-    reportedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    callerName: {
+      type: String,
+      trim: true,
+    },
+    callerPhone: {
+      type: String,
+      trim: true,
+    },
+    archived: {
+      type: Boolean,
+      default: false,
+    },
+    summary: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    mapX: {
+      type: Number,
+      min: [0, 'mapX must be between 0 and 100'],
+      max: [100, 'mapX must be between 0 and 100'],
+      default: 50,
+    },
+    mapY: {
+      type: Number,
+      min: [0, 'mapY must be between 0 and 100'],
+      max: [100, 'mapY must be between 0 and 100'],
+      default: 50,
+    },
+    latitude: {
+      type: Number,
+      min: [-90, 'Latitude must be between -90 and 90'],
+      max: [90, 'Latitude must be between -90 and 90'],
+    },
+    longitude: {
+      type: Number,
+      min: [-180, 'Longitude must be between -180 and 180'],
+      max: [180, 'Longitude must be between -180 and 180'],
+    },
+    reportedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
   },
   { timestamps: true }
 );
+
+incidentSchema.index({ service: 1, status: 1, severity: 1, archived: 1 });
+incidentSchema.index({ archived: 1, createdAt: -1 });
 
 export default mongoose.model('Incident', incidentSchema);
