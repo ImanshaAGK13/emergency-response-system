@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
 
+export const CARE_STAGES = [
+  'ON_SCENE',
+  'IN_TRANSIT',
+  'ADMITTED',
+  'STABILIZED',
+  'DISCHARGED',
+];
+
 // Member 6 (Casualties): Medical/hospital cases & injured persons linked to an incident
 const casualtySchema = new mongoose.Schema(
   {
@@ -14,7 +22,7 @@ const casualtySchema = new mongoose.Schema(
     careStatus: { type: String, required: true },
     careStage: {
       type: String,
-      enum: ['ON_SCENE', 'IN_TRANSIT', 'ADMITTED', 'STABILIZED', 'DISCHARGED'],
+      enum: CARE_STAGES,
       default: 'ON_SCENE',
     },
     rescueStatus: {
